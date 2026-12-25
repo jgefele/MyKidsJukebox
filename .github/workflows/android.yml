@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   build:
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +28,12 @@ jobs:
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
       - name: Run unit tests and build APKs
         working-directory: App
-        run: bash gradlew --max-workers=4 :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+        run: bash gradlew --max-workers=4 -PciVersionCode="$GITHUB_RUN_NUMBER" :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+      - name: Read release version
+        id: metadata
+        run: |
+          version=$(jq -er '.elements[0].versionName' App/app/build/outputs/apk/release/output-metadata.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: MyKidsJukebox-debug
@@ -77,3 +84,37 @@ jobs:
           name: MyKidsJukebox-release
           path: MyKidsJukebox-release.apk
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: android-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyKidsJukebox-release
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION-build.$GITHUB_RUN_NUMBER"
+          apk=MyKidsJukebox-release.apk
+          # A rerun must not replace an existing release or move Latest backwards.
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')
+          if grep -Fxq "$tag" <<< "$releases"; then
+            echo "$tag already published"
+            exit 0
+          fi
+          highest=$(sed -nE 's/^v.+-build[.]([0-9]+)$/\1/p' <<< "$releases" | sort -nr | head -1)
+          latest=true
+          if (( ${highest:-0} > GITHUB_RUN_NUMBER )); then latest=false; fi
+          gh release create "$tag" "$apk" --target "$GITHUB_SHA" --latest="$latest" \
+            --title "MyKidsJukebox $VERSION – Build $GITHUB_RUN_NUMBER" --generate-notes
+          gh release download "$tag" --pattern "$apk" --dir "$RUNNER_TEMP/check"
+          cmp "$apk" "$RUNNER_TEMP/check/$apk"

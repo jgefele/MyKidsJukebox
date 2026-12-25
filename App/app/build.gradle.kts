@@ -16,7 +16,7 @@ android {
         applicationId = "pastimegames.mykidsjukebox"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = providers.gradleProperty("ciVersionCode").orNull?.toInt() ?: 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

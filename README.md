@@ -1,5 +1,7 @@
 # MyKidsJukebox
 
+[Download the latest signed APK](https://github.com/jgefele/MyKidsJukebox/releases/latest/download/MyKidsJukebox-release.apk)
+
 **MyKidsJukebox** is a visual-first Android app for browsing and playing your child’s audiobooks. Stories appear as large cover cards so a pre-reader can pick what to hear without reading titles on a traditional file list.
 
 This repository contains the Android app (Kotlin + Jetpack Compose). Product goals and backlog items live in [SRS.md](SRS.md). Code layout and data flow are summarized in [Architecture.md](Architecture.md). Though, these files are probably outdated and has degrated to a messy collection of notes and ideas.

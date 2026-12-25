@@ -1,5 +1,14 @@
 # Android builds and release signing
 
+[Download the latest signed APK](https://github.com/jgefele/MyKidsJukebox/releases/latest/download/MyKidsJukebox-release.apk)
+
+After tests and signing succeed on main, the publish job creates a GitHub Release
+with generated notes and the verified APK. Only this job gets contents write access.
+The Android workflow run number sets the CI versionCode and the build suffix
+in tags such as `v1.0-build.42`. Local builds default to versionCode 1.
+
+## Workflow artifacts
+
 Open **Actions → Android → a workflow run → Artifacts** and extract the downloaded ZIP.
 
 | Artifact | Availability | Use |
@@ -11,7 +20,7 @@ Open **Actions → Android → a workflow run → Artifacts** and extract the do
 The [workflow](.github/workflows/android.yml) runs the [Codex checks](AGENTS.md)
 on Ubuntu with Temurin 21, the Gradle wrapper, cached Gradle dependencies and
 Android SDK 36.1. GitHub expires artifacts according to repository retention
-settings unless specified above. Archive any releases you need to keep.
+settings unless specified above. Published releases remain available independently of artifact retention.
 Android requires matching signing certificates for updates. Switching from a
 debug installation may require uninstalling it first, which deletes app data.
 
