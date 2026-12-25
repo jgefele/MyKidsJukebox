@@ -179,7 +179,8 @@ Audiobooks/                    ← select this folder in the app
 ## For developers
 
 - Open the **[App](App)** directory in Android Studio as the Gradle project root.
-- **JDK 11** — `compileOptions` in `App/app/build.gradle.kts` target Java 11.
+- Use **JDK 21** for Gradle. Java source and bytecode target Java 11.
+- See [AGENTS.md](AGENTS.md) for Codex commands and [Android CI](ANDROID-CI.md) for APK downloads and one-time signing setup.
 - Run configuration: module **app**, apply changes as usual for Compose.
 - Scanner behavior is covered by unit tests in [`LibraryScannerTest.kt`](App/app/src/test/java/pastimegames/mykidsjukebox/data/library/LibraryScannerTest.kt).
 
