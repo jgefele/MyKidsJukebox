@@ -21,6 +21,9 @@ data class SafChildDocument(
         get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
 }
 
+internal fun isHiddenDirectory(displayName: String?, mimeType: String?): Boolean =
+    mimeType == DocumentsContract.Document.MIME_TYPE_DIR && displayName?.startsWith('.') == true
+
 suspend fun queryChildDocuments(
     context: Context,
     folderUri: Uri
@@ -76,6 +79,7 @@ suspend fun forEachChildDocument(
                 val documentId = cursor.getString(idIndex) ?: continue
                 val displayName = if (nameIndex >= 0) cursor.getString(nameIndex) else null
                 val mimeType = if (mimeIndex >= 0) cursor.getString(mimeIndex) else null
+                if (isHiddenDirectory(displayName, mimeType)) continue
                 val flags = if (flagsIndex >= 0) cursor.getInt(flagsIndex) else 0
                 val documentUri = DocumentsContract.buildDocumentUriUsingTree(folderUri, documentId)
                 onDocument(
