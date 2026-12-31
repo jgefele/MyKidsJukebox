@@ -52,7 +52,7 @@ internal fun PlayerContent(
                 cornerRadius = layoutTokens.closeCornerRadius
             )
 
-            PlayerTitle(title = state.title)
+            PlayerTitle(title = state.currentItem?.title ?: "Unknown Audio")
 
             BoxWithConstraints(
                 modifier = Modifier
@@ -63,14 +63,13 @@ internal fun PlayerContent(
                 val artworkSize = minOf(maxHeight, maxWidth)
 
                 PlayerArtwork(
-                    artworkUri = state.artworkUri,
+                    item = state.currentItem,
                     modifier = Modifier.size(artworkSize)
                 )
             }
 
             UpcomingQueueRow(
                 items = state.upcomingItems,
-                artworkByAudioUri = state.artworkByAudioUri,
                 onQueueItemClick = onQueueItemClick,
                 layoutTokens = layoutTokens
             )

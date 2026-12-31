@@ -4,5 +4,7 @@ import android.net.Uri
 
 data class PlayerQueueItem(
     val title: String,
-    val audioUri: Uri
+    val audioUri: Uri,
+    val artworkUri: Uri? = null,
+    val generalArtworkUri: Uri? = null
 )

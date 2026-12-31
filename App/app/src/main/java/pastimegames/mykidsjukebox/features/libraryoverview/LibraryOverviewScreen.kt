@@ -33,6 +33,7 @@ import pastimegames.mykidsjukebox.data.library.FolderGridItem
 import pastimegames.mykidsjukebox.data.library.LibraryItemKind
 import pastimegames.mykidsjukebox.data.library.LibraryScanner
 import pastimegames.mykidsjukebox.data.library.NaturalSort
+import pastimegames.mykidsjukebox.data.library.buildAudioArtworkUpdates
 import pastimegames.mykidsjukebox.data.library.sortLibraryItems
 import pastimegames.mykidsjukebox.data.settings.RootFolderStore
 import pastimegames.mykidsjukebox.features.libraryoverview.components.EmptyFolderState
@@ -159,28 +160,24 @@ fun LibraryOverviewScreen(
                             playableAudioItems = event.sortedAudioItems
                         }
 
-                        LibraryScanner.ScanEvent.Failed -> {
-                            scanFailed = true
-                            if (playableAudioItems.isEmpty()) {
-                                playableAudioItems = playableItemsFromGrid(gridItems)
-                            }
-                        }
+                        LibraryScanner.ScanEvent.Failed -> scanFailed = true
                     }
                 }
             }
         } catch (_: TimeoutCancellationException) {
             scanFailed = true
-            if (playableAudioItems.isEmpty()) {
-                playableAudioItems = playableItemsFromGrid(gridItems)
-            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             scanFailed = true
-            if (playableAudioItems.isEmpty()) {
-                playableAudioItems = playableItemsFromGrid(gridItems)
-            }
         } finally {
+            if (scanFailed) {
+                playableAudioItems = buildAudioArtworkUpdates(
+                    playableItemsFromGrid(gridItems),
+                    quickScanResult?.siblingImagesByLowerName.orEmpty()
+                )
+                gridItems = applyItemUpdates(gridItems, playableAudioItems)
+            }
             isScanInProgress = false
         }
     }

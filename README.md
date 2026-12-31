@@ -21,7 +21,7 @@ Toddlers and young children who benefit from **big touch targets**, **minimal te
 - **Local library only** — No accounts, no cloud; files stay on your phone or tablet.
 - **Storage Access Framework (SAF)** — You choose one **root library folder**; the app keeps read access across restarts (until Android revokes it or the folder is removed).
 - **Nested folders** — Organize series or authors as subfolders; open a folder by tapping its card.
-- **Optional artwork** — Folder `cover.jpg` and per-track JPGs next to each MP3.
+- **Optional artwork** — Folder cards use `cover.jpg`. Tracks can display separate images or embedded MP3 covers.
 - **Playback** — Media3-based playback with a foreground service so audio can continue with the screen off (subject to device and battery settings).
 - **Resume progress** — The app remembers how far each story was played (Room DB, last **20** books). Progress is saved about every **10 seconds** from the playback service (including with the screen off) and when you pause or leave the player. Opening a story or picking one from **Up next** continues from the saved position. When the queue advances on its own, the next story starts from the beginning.
 - **Restart** — On the player screen, a circular restart button seeks the current story to the beginning and pauses.
@@ -41,7 +41,7 @@ First, here is an example of the file structure, you are supposed to follow:
 
 Each folder can contain an optional "cover.jpg" image, which will be displayed on the folder card.
 
-Each mp3 file can have an optional jpg file with the exact same name, but with a .jpg extension. This will be displayed on the audio card. The location of the jpg file is the same as the mp3 file.
+An MP3 with an embedded cover needs no extra image. To override that cover, put a matching image next to the MP3, for example `Story.jpg` alongside `Story.mp3`.
 
 ### Library view
 
@@ -119,7 +119,7 @@ These rules match how the app scans the filesystem in [`LibraryScanner.kt`](App/
 ### Folders and hierarchy
 
 - The **folder you pick in the picker** is the **library root**.
-- You may use **any depth** of subfolders. Each folder can contain more **subfolders**, **MP3** files, **JPG** images.
+- You may use **any depth** of subfolders. Each folder can contain more **subfolders**, **MP3** files and artwork images.
 - You should not mix audio files and folders under the same parent folder. Behaviour for this is not tested. That means a folder can contain either:
   - Only audio files, their artwork, and the cover.jpg image.
   - Only folders, and the cover.jpg image.
@@ -135,11 +135,18 @@ These rules match how the app scans the filesystem in [`LibraryScanner.kt`](App/
 
 - Put a file named **`cover.jpg`** inside a folder to use it as that folder’s cover in the grid.
 - The name is matched case-insensitively (`cover.jpg`, `Cover.JPG`, etc.).
-- Do note .jpeg files are ignored.
+- Folder cards only use `cover.jpg`. They never read artwork from MP3 files in the folder.
 
 ### Per-track artwork (optional)
 
-- For a track `Story Name.mp3`, you may add **`Story Name.jpg`** in the **same folder** (same base name, `.jpg` extension). Case-insensitive matching is used for the extension and for pairing names.
+The library, player and upcoming queue use the same order for `Story Name.mp3`.
+
+1. A matching image in the same folder, such as `Story Name.jpg`.
+2. The cover embedded in the MP3.
+3. A general image in the same folder, using `cover` first and then `artwork`.
+4. The default audio icon.
+
+File names are case-insensitive. For each name the app looks for `.jpg`, `.jpeg`, `.png` and `.webp` in that order. For example, `Story Name.PNG` takes precedence over an embedded cover, and an embedded cover takes precedence over `cover.jpg`.
 
 ### Example layout
 

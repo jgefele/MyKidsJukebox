@@ -1,13 +1,8 @@
 package pastimegames.mykidsjukebox.features.playerview
 
-import android.net.Uri
-
 data class PlayerState(
-    val title: String,
-    val currentAudioUri: Uri?,
-    val artworkUri: Uri?,
+    val currentItem: PlayerQueueItem?,
     val upcomingItems: List<PlayerQueueItem>,
-    val artworkByAudioUri: Map<String, Uri?>,
     val isPlaying: Boolean,
     val durationMs: Long,
     val positionMs: Long

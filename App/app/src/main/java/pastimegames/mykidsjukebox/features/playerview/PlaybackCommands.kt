@@ -5,6 +5,8 @@ import android.os.Bundle
 
 private const val KEY_TITLES = "titles"
 private const val KEY_AUDIO_URIS = "audio_uris"
+private const val KEY_ARTWORK_URIS = "artwork_uris"
+private const val KEY_GENERAL_ARTWORK = "general_artwork"
 private const val KEY_START_INDEX = "start_index"
 private const val KEY_WINDOW_SIZE = "window_size"
 
@@ -20,6 +22,9 @@ fun QueueCommandPayload.toBundle(): Bundle {
     return Bundle().apply {
         putStringArrayList(KEY_TITLES, ArrayList(items.map { it.title }))
         putStringArrayList(KEY_AUDIO_URIS, ArrayList(items.map { it.audioUri.toString() }))
+        putStringArrayList(KEY_ARTWORK_URIS, ArrayList(items.map { it.artworkUri?.toString().orEmpty() }))
+        // All tracks in a queue come from the same directory.
+        putString(KEY_GENERAL_ARTWORK, items.firstOrNull()?.generalArtworkUri?.toString())
         putInt(KEY_START_INDEX, startIndex)
         putInt(KEY_WINDOW_SIZE, queueWindowSize)
     }
@@ -28,10 +33,12 @@ fun QueueCommandPayload.toBundle(): Bundle {
 fun Bundle.toQueueCommandPayloadOrNull(): QueueCommandPayload? {
     val titles = getStringArrayList(KEY_TITLES) ?: return null
     val audioUris = getStringArrayList(KEY_AUDIO_URIS) ?: return null
-    if (titles.size != audioUris.size) {
+    val artworkUris = getStringArrayList(KEY_ARTWORK_URIS)
+    if (titles.size != audioUris.size || (artworkUris != null && artworkUris.size != titles.size)) {
         return null
     }
 
+    val generalArtworkUri = getString(KEY_GENERAL_ARTWORK)?.let(Uri::parse)
     val items = titles.indices.mapNotNull { index ->
         val uriString = audioUris[index]
         if (uriString.isBlank()) {
@@ -39,7 +46,9 @@ fun Bundle.toQueueCommandPayloadOrNull(): QueueCommandPayload? {
         }
         PlayerQueueItem(
             title = titles[index],
-            audioUri = Uri.parse(uriString)
+            audioUri = Uri.parse(uriString),
+            artworkUri = artworkUris?.get(index)?.takeIf { it.isNotBlank() }?.let(Uri::parse),
+            generalArtworkUri = generalArtworkUri
         )
     }
     if (items.isEmpty()) {

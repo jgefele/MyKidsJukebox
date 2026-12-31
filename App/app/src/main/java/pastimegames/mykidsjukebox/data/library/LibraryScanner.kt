@@ -12,19 +12,14 @@ import pastimegames.mykidsjukebox.storage.queryChildDocuments
 
 private const val FOLDER_ARTWORK_FILE_NAME = "cover.jpg"
 private const val AUDIO_EXTENSION_MP3 = "mp3"
-private const val ARTWORK_EXTENSION_JPG = "jpg"
+private val TRACK_ARTWORK_EXTENSIONS = listOf("jpg", "jpeg", "png", "webp")
 
 class LibraryScanner {
     private val folderMetadataCache = mutableMapOf<Uri, FolderMetadata>()
 
     data class QuickScanResult(
         val childDirectoryUris: Set<Uri>,
-        val siblingJpgByLowerName: Map<String, Uri>
-    )
-
-    data class FolderCounts(
-        val childFolderCount: Int,
-        val audioFileCount: Int
+        val siblingImagesByLowerName: Map<String, Uri>
     )
 
     sealed interface ScanEvent {
@@ -54,7 +49,7 @@ class LibraryScanner {
     ): Flow<ScanEvent> = channelFlow {
         folderMetadataCache.clear()
         val childDirectoryUris = linkedSetOf<Uri>()
-        val siblingJpgByLowerName = mutableMapOf<String, Uri>()
+        val siblingImagesByLowerName = mutableMapOf<String, Uri>()
         val pendingFolderItems = mutableListOf<FolderGridItem>()
         val pendingAudioShellItems = mutableListOf<FolderGridItem>()
         val audioShellItems = mutableListOf<FolderGridItem>()
@@ -64,7 +59,7 @@ class LibraryScanner {
         fun snapshotQuickScan(): QuickScanResult {
             return QuickScanResult(
                 childDirectoryUris = childDirectoryUris.toSet(),
-                siblingJpgByLowerName = siblingJpgByLowerName.toMap()
+                siblingImagesByLowerName = siblingImagesByLowerName.toMap()
             )
         }
 
@@ -104,8 +99,8 @@ class LibraryScanner {
             }
 
             val childName = child.displayName ?: return@forEachChildDocument
-            if (childName.hasJpgExtension()) {
-                siblingJpgByLowerName[childName.lowercase()] = child.documentUri
+            if (childName.hasTrackImageExtension()) {
+                siblingImagesByLowerName[childName.lowercase()] = child.documentUri
                 return@forEachChildDocument
             }
             if (childName.hasAudioExtension(AUDIO_EXTENSION_MP3)) {
@@ -131,7 +126,7 @@ class LibraryScanner {
             return@channelFlow
         }
 
-        val audioUpdates = buildAudioArtworkUpdates(audioShellItems, siblingJpgByLowerName)
+        val audioUpdates = buildAudioArtworkUpdates(audioShellItems, siblingImagesByLowerName)
         if (audioUpdates.isNotEmpty()) {
             audioUpdates.chunked(batchSize).forEach { batch ->
                 send(
@@ -153,50 +148,22 @@ class LibraryScanner {
         )
     }.flowOn(Dispatchers.IO)
 
-    suspend fun resolveArtworkForItem(
+    suspend fun resolveFolderItem(
         context: Context,
         item: FolderGridItem,
         quickScanResult: QuickScanResult
-    ): Uri? {
-        return when (item.kind) {
-            LibraryItemKind.Folder -> {
-                if (!quickScanResult.childDirectoryUris.contains(item.targetUri)) {
-                    return null
-                }
-                resolveFolderMetadata(context, item.targetUri)?.coverUri
-            }
-
-            LibraryItemKind.Audio -> {
-                if (item.artworkUri != null) {
-                    item.artworkUri
-                } else {
-                    val audioName = "${item.name}.$AUDIO_EXTENSION_MP3"
-                    val expectedArtwork = "${audioName.substringBeforeLast('.', missingDelimiterValue = audioName)}.$ARTWORK_EXTENSION_JPG"
-                    quickScanResult.siblingJpgByLowerName[expectedArtwork.lowercase()]
-                }
-            }
-        }
-    }
-
-    suspend fun resolveFolderCounts(
-        context: Context,
-        item: FolderGridItem,
-        quickScanResult: QuickScanResult
-    ): FolderCounts? {
-        if (item.kind != LibraryItemKind.Folder) {
-            return null
-        }
-        if (!quickScanResult.childDirectoryUris.contains(item.targetUri)) {
-            return null
-        }
-        val metadata = resolveFolderMetadata(context, item.targetUri) ?: return null
-        return FolderCounts(
+    ): FolderGridItem {
+        require(item.kind == LibraryItemKind.Folder && item.targetUri in quickScanResult.childDirectoryUris)
+        val metadata = resolveFolderMetadata(context, item.targetUri)
+        return item.copy(
+            artworkUri = metadata.coverUri,
+            artworkIsLoading = false,
             childFolderCount = metadata.childFolderCount,
             audioFileCount = metadata.audioFileCount
         )
     }
 
-    private suspend fun resolveFolderMetadata(context: Context, folderUri: Uri): FolderMetadata? {
+    private suspend fun resolveFolderMetadata(context: Context, folderUri: Uri): FolderMetadata {
         folderMetadataCache[folderUri]?.let { return it }
         var coverUri: Uri? = null
         var childFolderCount = 0
@@ -230,19 +197,24 @@ private data class FolderMetadata(
 
 internal fun buildAudioArtworkUpdates(
     audioShellItems: List<FolderGridItem>,
-    siblingJpgByLowerName: Map<String, Uri>
+    siblingImagesByLowerName: Map<String, Uri>
 ): List<FolderGridItem> {
+    fun imageFor(baseName: String): Uri? = TRACK_ARTWORK_EXTENSIONS.firstNotNullOfOrNull { extension ->
+        siblingImagesByLowerName["$baseName.$extension"]
+    }
+
+    val generalArtworkUri = imageFor("cover") ?: imageFor("artwork")
     return audioShellItems.map { shellItem ->
-        val expectedArtwork = "${shellItem.name}.$ARTWORK_EXTENSION_JPG"
         shellItem.copy(
-            artworkUri = siblingJpgByLowerName[expectedArtwork.lowercase()],
+            artworkUri = imageFor(shellItem.name.lowercase()),
+            generalArtworkUri = generalArtworkUri,
             artworkIsLoading = false
         )
     }
 }
 
-internal fun String.hasJpgExtension(): Boolean {
-    return substringAfterLast('.', missingDelimiterValue = "").equals(ARTWORK_EXTENSION_JPG, ignoreCase = true)
+internal fun String.hasTrackImageExtension(): Boolean {
+    return substringAfterLast('.', missingDelimiterValue = "").lowercase() in TRACK_ARTWORK_EXTENSIONS
 }
 
 private fun String.hasAudioExtension(expectedExtension: String): Boolean {

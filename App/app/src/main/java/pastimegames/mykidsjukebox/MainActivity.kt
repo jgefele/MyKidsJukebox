@@ -57,7 +57,9 @@ class MainActivity : ComponentActivity() {
                                                 .map { item ->
                                                     PlayerQueueItem(
                                                         title = item.name,
-                                                        audioUri = item.targetUri
+                                                        audioUri = item.targetUri,
+                                                        artworkUri = item.artworkUri,
+                                                        generalArtworkUri = item.generalArtworkUri
                                                     )
                                                 },
                                             startIndex = startIndex,

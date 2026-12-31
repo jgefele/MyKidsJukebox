@@ -1,6 +1,6 @@
 package pastimegames.mykidsjukebox.features.libraryoverview.components
 
-import android.net.Uri
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,20 +31,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import pastimegames.mykidsjukebox.data.library.FolderGridItem
-import pastimegames.mykidsjukebox.data.library.LibraryItemKind
-import pastimegames.mykidsjukebox.data.library.LibraryScanner
-import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import pastimegames.mykidsjukebox.data.library.FolderGridItem
+import pastimegames.mykidsjukebox.data.library.LibraryItemKind
+import pastimegames.mykidsjukebox.data.library.LibraryScanner
 
 @Composable
 fun FolderGridCard(
@@ -56,43 +55,28 @@ fun FolderGridCard(
     onClick: () -> Unit,
     onPlayClick: () -> Unit
 ) {
-    var artworkUri by remember(item.targetUri) { mutableStateOf<Uri?>(item.artworkUri) }
-    var artworkIsLoading by remember(item.targetUri) { mutableStateOf(item.artworkIsLoading) }
-    var childFolderCount by remember(item.targetUri) { mutableStateOf(item.childFolderCount) }
-    var audioFileCount by remember(item.targetUri) { mutableStateOf(item.audioFileCount) }
-
-    LaunchedEffect(item.targetUri, quickScanResult) {
-        val quickScan = quickScanResult ?: run {
-            artworkIsLoading = false
-            return@LaunchedEffect
-        }
-        try {
-            withTimeout(15_000) {
-                val resolvedArtworkUri = withContext(Dispatchers.IO) {
-                    scanner.resolveArtworkForItem(context, item, quickScan)
+    val resolvedItem = if (item.kind == LibraryItemKind.Folder) {
+        var folder by remember(item) { mutableStateOf(item) }
+        LaunchedEffect(item, quickScanResult) {
+            val scan = quickScanResult ?: return@LaunchedEffect
+            try {
+                folder = withTimeout(15_000) {
+                    withContext(Dispatchers.IO) {
+                        scanner.resolveFolderItem(context, item, scan)
+                    }
                 }
-                val resolvedCounts = withContext(Dispatchers.IO) {
-                    scanner.resolveFolderCounts(context, item, quickScan)
-                }
-                artworkUri = resolvedArtworkUri ?: artworkUri
-                childFolderCount = resolvedCounts?.childFolderCount
-                audioFileCount = resolvedCounts?.audioFileCount
+            } catch (_: TimeoutCancellationException) {
+                folder = item.copy(artworkIsLoading = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                folder = item.copy(artworkIsLoading = false)
             }
-        } catch (_: TimeoutCancellationException) {
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        } finally {
-            artworkIsLoading = false
         }
+        folder
+    } else {
+        item
     }
-
-    val resolvedItem = item.copy(
-        artworkUri = artworkUri,
-        artworkIsLoading = artworkIsLoading,
-        childFolderCount = childFolderCount,
-        audioFileCount = audioFileCount
-    )
 
     val colorScheme = MaterialTheme.colorScheme
     val cardBackgroundColor = if (resolvedItem.kind == LibraryItemKind.Audio) {
@@ -148,9 +132,7 @@ fun FolderGridCard(
                     contentAlignment = Alignment.TopCenter
                 ) {
                     FolderArtwork(
-                        artworkUri = resolvedItem.artworkUri,
-                        artworkIsLoading = resolvedItem.artworkIsLoading,
-                        itemKind = resolvedItem.kind,
+                        item = resolvedItem,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(0.dp)

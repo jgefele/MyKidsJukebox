@@ -37,7 +37,9 @@ A toddler-friendly Android audiobook browser/player with very large touch target
 - `scanFolderItemsIncremental(...)` streams `ScanEvent` batches for the current folder:
   - Child **directories** become folder cards; metadata pass resolves **`cover.jpg`** (case-insensitive filename) per folder and subfolder/audio counts.
   - **Audio:** **`.mp3` only** (other extensions are not indexed as playable).
-  - **Per-track art:** sibling **`.jpg`** whose basename matches the MP3 basename (e.g. `Track.mp3` + `Track.jpg`).
+  - The scanner pairs each MP3 with a same-name image and records the general `cover` or `artwork` image separately. Both lookups use case-insensitive JPG, JPEG, PNG and WebP names. Folder cards only use `cover.jpg`.
+  - `ArtworkImage` loads visible track covers through Coil. A matching file takes priority over embedded MP3 artwork, then the general image and finally the audio icon. The Coil fetcher reads `MediaMetadataRetriever.embeddedPicture` on demand and releases the retriever after each read.
+  - The player and queue reuse the scanner’s image URIs. `SessionArtworkLoader` applies the same order to the URIs and embedded bytes supplied by Media3.
   - On completion, exposes sorted MP3 list (`sortedBy` on name, case-insensitive) for the player queue.
 - Empty / loading messaging is driven by scan progress and `hasBrowsableContent` from the incremental scan.
 
@@ -74,7 +76,7 @@ A toddler-friendly Android audiobook browser/player with very large touch target
 - If no root selected: big select-folder CTA
 - If root selected: folder grid is shown
 - Card metadata currently includes subfolder/audio counts
-- Missing artwork uses a colorful placeholder folder icon
+- Missing artwork uses the folder or audio icon for that card
 - “Change library folder” is intended to move to parental settings (main view no longer expected to expose it directly)
 
 ---
@@ -93,5 +95,5 @@ A toddler-friendly Android audiobook browser/player with very large touch target
 - “This is an Android Kotlin + Compose app for toddler audiobook browsing.”
 - “Library access uses SAF (`OpenDocumentTree`, `DocumentFile`) with persisted URI in DataStore.”
 - “Folder grid rendering lives in `features/libraryoverview/components/` (`FolderGrid`, `FolderGridCard`, `FolderArtwork`).”
-- “Folder scanning/model lives in `data/library/LibraryScanner.kt` (`FolderGridItem`, incremental scan, `cover.jpg`, sibling `.jpg` for MP3s).”
+- “Folder scanning/model lives in `data/library/LibraryScanner.kt` (`FolderGridItem`, incremental scan, `cover.jpg`, track and general image files).”
 - “Current UX priorities: giant buttons, minimal text, simple navigation, parental settings for sensitive actions.”

@@ -3,12 +3,15 @@ package pastimegames.mykidsjukebox.features.playerview
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ControllerInfo
 import androidx.media3.session.MediaSessionService
@@ -128,6 +131,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         progressRepository = PlaybackProgressRepository(this)
@@ -141,6 +145,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         exoPlayer.addListener(servicePlayerListener)
         mediaSession = MediaSession.Builder(this, exoPlayer)
+            .setBitmapLoader(SessionArtworkLoader(CacheBitmapLoader(DataSourceBitmapLoader(this))))
             .setCallback(sessionCallback)
             .build()
     }
@@ -206,13 +211,10 @@ class PlaybackService : MediaSessionService() {
 
     private fun buildMediaItem(folderIndex: Int): MediaItem {
         val item = orderedFolderItems[folderIndex]
-        val metadata = MediaMetadata.Builder()
-            .setTitle(item.title)
-            .build()
         return MediaItem.Builder()
             .setMediaId(folderIndex.toString())
             .setUri(item.audioUri)
-            .setMediaMetadata(metadata)
+            .setMediaMetadata(item.sessionMetadata())
             .build()
     }
 
